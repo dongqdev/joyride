@@ -5,6 +5,7 @@ import android.os.Build
 import android.annotation.TargetApi
 import android.text.InputType
 import android.view.KeyEvent
+import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import org.json.JSONObject
@@ -90,6 +91,13 @@ internal object SkydiveEditor {
         }
         if (text == null) {
             val key = params.optString("key").lowercase()
+            if (key == "tab") {
+                val next = node.focusSearch(View.FOCUS_FORWARD) ?: return false
+                if (!next.refresh() || next.windowId != target.id || next.packageName != node.packageName ||
+                    !next.isVisibleToUser || !next.isEnabled || next.isFocused || !next.isEditable || next.isPassword ||
+                    sensitive(next.inputType)) return false
+                return next.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            }
             val edit = legacyDelete(existing, start, end, key)
             if (edit != null) {
                 val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
