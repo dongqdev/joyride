@@ -1,6 +1,8 @@
 package inc.`fun`.joyride.skydive
 
 import android.os.Bundle
+import android.os.Build
+import android.annotation.TargetApi
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -30,6 +32,44 @@ internal object SkydiveEditor {
     }
 
     fun apply(ax: SkydiveWindows, target: SkydiveWindows.Target, params: JSONObject, text: String?): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return applyLegacy(ax, target, params, text)
+        return applyModern(ax, target, params, text)
+    }
+
+    private fun applyLegacy(ax: SkydiveWindows, target: SkydiveWindows.Target, params: JSONObject, text: String?): Boolean {
+        if (text != null && (text.isEmpty() || text.length > 8192)) return false
+        val node = ax.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        if (!node.refresh() || node.windowId != target.id || !node.isEnabled || !node.isFocused ||
+            !node.isEditable || node.isPassword || sensitive(node.inputType)) return false
+        val existing = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+        val start = minOf(node.textSelectionStart, node.textSelectionEnd)
+        val end = maxOf(node.textSelectionStart, node.textSelectionEnd)
+        if (params.optBoolean("require_selection")) {
+            if (params.optBoolean("after_delete")) {
+                if (existing.isNotEmpty()) return false
+            } else if (existing.isEmpty() || start != 0 || end != existing.length) return false
+        }
+        if (text == null) {
+            if (params.optString("key") != "ctrl+a" || existing.isEmpty()) return false
+            return node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, existing.length)
+            })
+        }
+        if (start < 0 || end > existing.length || (node.text == null && end != 0)) return false
+        val updated = existing.replaceRange(start, end, text)
+        val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, updated)
+        })
+        if (ok && end < existing.length) node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start + text.length)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, start + text.length)
+        })
+        return ok
+    }
+
+    @TargetApi(33)
+    private fun applyModern(ax: SkydiveWindows, target: SkydiveWindows.Target, params: JSONObject, text: String?): Boolean {
         if (text != null && (text.isEmpty() || text.length > 8192)) return false
         // dispatch() just rechecked the window and binding against the picture.
         // A keyboard-only editor can accept text and explicit field navigation.
