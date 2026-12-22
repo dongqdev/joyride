@@ -17,7 +17,8 @@ internal object SkydiveEditor {
     internal fun legacyText(viewId: String?, inputType: Int, value: String): String {
         if (viewId != "com.sec.android.app.clockpackage:id/numberpicker_input" ||
             inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_NUMBER) return value
-        return Regex("^([0-9]{1,2}), (?:시간|분|초)$").matchEntire(value)?.groupValues?.get(1) ?: value
+        return Regex("^([\\p{Nd}]{1,2}), ([^\\p{Nd}\\r\\n,]{1,24})$")
+            .matchEntire(value)?.groupValues?.get(1) ?: value
     }
 
     internal data class LegacyEdit(val value: String, val cursor: Int)

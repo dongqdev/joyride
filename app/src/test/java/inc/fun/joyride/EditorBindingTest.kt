@@ -13,9 +13,11 @@ class EditorBindingTest {
         val clockField = "com.sec.android.app.clockpackage:id/numberpicker_input"
         assertEquals("42", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "42, 초"))
         assertEquals("01", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "01, 분"))
+        assertEquals("42", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "42, seconds"))
+        assertEquals("٤٢", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "٤٢, ثانية"))
         assertEquals("42, 초", SkydiveEditor.legacyText(clockField, TYPE_CLASS_TEXT, "42, 초"))
         assertEquals("42, 초", SkydiveEditor.legacyText("other:id/numberpicker_input", TYPE_CLASS_NUMBER, "42, 초"))
-        assertEquals("42, other", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "42, other"))
+        assertEquals("42, item 2", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "42, item 2"))
     }
 
     @Test fun legacyDeletionUsesSelectionAndUnicodeCodePoints() {
