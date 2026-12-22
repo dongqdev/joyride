@@ -130,7 +130,8 @@ internal object SkydiveEditor {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
             })
         }
-        if (start < 0 || end > existing.length || (node.text == null && end != 0)) return false
+        // A null value without an explicit hint can mean the app withheld text.
+        if (node.text == null || start < 0 || end > existing.length) return false
         val updated = existing.replaceRange(start, end, text)
         val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, updated)
