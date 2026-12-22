@@ -6,7 +6,7 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.PowerManager
 import android.os.Build
-import android.annotation.TargetApi
+import androidx.annotation.RequiresApi
 import android.text.InputType
 import android.view.View
 import android.view.WindowManager
@@ -67,7 +67,7 @@ class SkydiveWindows : AccessibilityService() {
 
     internal fun clearBinding() { binding = null }
 
-    @TargetApi(33)
+    @RequiresApi(33)
     override fun onCreateInputMethod() = object : InputMethod(this) {
         override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
             super.onStartInput(attribute, restarting)

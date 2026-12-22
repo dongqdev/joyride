@@ -2,7 +2,7 @@ package inc.`fun`.joyride.skydive
 
 import android.os.Bundle
 import android.os.Build
-import android.annotation.TargetApi
+import androidx.annotation.RequiresApi
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -142,7 +142,7 @@ internal object SkydiveEditor {
         return ok
     }
 
-    @TargetApi(33)
+    @RequiresApi(33)
     private fun applyModern(ax: SkydiveWindows, target: SkydiveWindows.Target, params: JSONObject, text: String?): Boolean {
         if (text != null && (text.isEmpty() || text.length > 8192)) return false
         // dispatch() just rechecked the window and binding against the picture.
