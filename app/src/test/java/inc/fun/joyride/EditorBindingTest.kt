@@ -36,6 +36,12 @@ class EditorBindingTest {
         assertNull(SkydiveEditor.legacyCursor("a😀b", 2, 2, "left"))
     }
 
+    @Test fun legacyEmptyEditorAllowsHintsWithoutOverwritingVisibleText() {
+        assertTrue(SkydiveEditor.emptyLegacyEditor("", true))
+        assertFalse(SkydiveEditor.emptyLegacyEditor("visible", true))
+        assertFalse(SkydiveEditor.emptyLegacyEditor("", false))
+    }
+
     @Test fun onlyTheBoundWindowAndAppCanUseTheConnection() {
         assertTrue(binding.matches(7, "example.mail", email))
         assertFalse(binding.matches(8, "example.mail", email))

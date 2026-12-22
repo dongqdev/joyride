@@ -21,6 +21,8 @@ internal object SkydiveEditor {
 
     internal data class LegacyEdit(val value: String, val cursor: Int)
 
+    internal fun emptyLegacyEditor(value: String, showingHint: Boolean) = value.isEmpty() && showingHint
+
     internal fun legacyDelete(value: String, start: Int, end: Int, key: String): LegacyEdit? {
         if (start < 0 || end < start || end > value.length) return null
         if (key != "backspace" && key != "delete") return null
@@ -112,6 +114,11 @@ internal object SkydiveEditor {
             return node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, existing.length)
+            })
+        }
+        if (emptyLegacyEditor(existing, node.isShowingHintText)) {
+            return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
             })
         }
         if (start < 0 || end > existing.length || (node.text == null && end != 0)) return false
