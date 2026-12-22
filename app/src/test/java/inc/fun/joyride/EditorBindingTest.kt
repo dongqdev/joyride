@@ -9,6 +9,33 @@ class EditorBindingTest {
     private val binding = SkydiveWindows.Binding(7, "example.mail")
     private val email = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_EMAIL_ADDRESS or TYPE_TEXT_FLAG_NO_SUGGESTIONS
 
+    @Test fun samsungClockNumericAccessibilityTextContainsAUnit() {
+        val clockField = "com.sec.android.app.clockpackage:id/numberpicker_input"
+        assertEquals("42", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "42, 초"))
+        assertEquals("01", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "01, 분"))
+        assertEquals("42, 초", SkydiveEditor.legacyText(clockField, TYPE_CLASS_TEXT, "42, 초"))
+        assertEquals("42, 초", SkydiveEditor.legacyText("other:id/numberpicker_input", TYPE_CLASS_NUMBER, "42, 초"))
+        assertEquals("42, other", SkydiveEditor.legacyText(clockField, TYPE_CLASS_NUMBER, "42, other"))
+    }
+
+    @Test fun legacyDeletionUsesSelectionAndUnicodeCodePoints() {
+        assertEquals(SkydiveEditor.LegacyEdit("ac", 1), SkydiveEditor.legacyDelete("abc", 1, 2, "delete"))
+        assertEquals(SkydiveEditor.LegacyEdit("ab", 2), SkydiveEditor.legacyDelete("ab😀", 4, 4, "backspace"))
+        assertEquals(SkydiveEditor.LegacyEdit("ab", 1), SkydiveEditor.legacyDelete("a😀b", 1, 1, "delete"))
+        assertNull(SkydiveEditor.legacyDelete("a😀b", 2, 2, "delete"))
+        assertNull(SkydiveEditor.legacyDelete("abc", 0, 0, "backspace"))
+    }
+
+    @Test fun legacyCursorMovesAcrossCodePointsAndCollapsesSelections() {
+        assertEquals(1, SkydiveEditor.legacyCursor("a😀b", 3, 3, "left"))
+        assertEquals(3, SkydiveEditor.legacyCursor("a😀b", 1, 1, "right"))
+        assertEquals(1, SkydiveEditor.legacyCursor("a😀b", 1, 3, "left"))
+        assertEquals(3, SkydiveEditor.legacyCursor("a😀b", 1, 3, "right"))
+        assertEquals(0, SkydiveEditor.legacyCursor("abc", 1, 2, "home"))
+        assertEquals(3, SkydiveEditor.legacyCursor("abc", 1, 2, "end"))
+        assertNull(SkydiveEditor.legacyCursor("a😀b", 2, 2, "left"))
+    }
+
     @Test fun onlyTheBoundWindowAndAppCanUseTheConnection() {
         assertTrue(binding.matches(7, "example.mail", email))
         assertFalse(binding.matches(8, "example.mail", email))

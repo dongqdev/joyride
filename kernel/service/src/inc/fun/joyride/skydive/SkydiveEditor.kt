@@ -11,6 +11,42 @@ import org.json.JSONObject
 
 /** Commit one edit to the focused editor. Never use the clipboard or retry an uncertain edit. */
 internal object SkydiveEditor {
+    // Samsung Clock exposes the unit as part of the accessibility text, but its
+    // editable value and selection offsets cover only the leading digits.
+    internal fun legacyText(viewId: String?, inputType: Int, value: String): String {
+        if (viewId != "com.sec.android.app.clockpackage:id/numberpicker_input" ||
+            inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_NUMBER) return value
+        return Regex("^([0-9]{1,2}), (?:시간|분|초)$").matchEntire(value)?.groupValues?.get(1) ?: value
+    }
+
+    internal data class LegacyEdit(val value: String, val cursor: Int)
+
+    internal fun legacyDelete(value: String, start: Int, end: Int, key: String): LegacyEdit? {
+        if (start < 0 || end < start || end > value.length) return null
+        if (key != "backspace" && key != "delete") return null
+        if (listOf(start, end).any { it in 1 until value.length &&
+                Character.isHighSurrogate(value[it - 1]) && Character.isLowSurrogate(value[it]) }) return null
+        val from = if (start == end && key == "backspace" && start > 0)
+            value.offsetByCodePoints(start, -1) else start
+        val to = if (start == end && key == "delete" && end < value.length)
+            value.offsetByCodePoints(end, 1) else end
+        if (from == to) return null
+        return LegacyEdit(value.removeRange(from, to), from)
+    }
+
+    internal fun legacyCursor(value: String, start: Int, end: Int, key: String): Int? {
+        if (start < 0 || end < start || end > value.length) return null
+        if (listOf(start, end).any { it in 1 until value.length &&
+                Character.isHighSurrogate(value[it - 1]) && Character.isLowSurrogate(value[it]) }) return null
+        return when (key) {
+            "home" -> 0
+            "end" -> value.length
+            "left" -> if (start != end || start == 0) start else value.offsetByCodePoints(start, -1)
+            "right" -> if (start != end || end == value.length) end else value.offsetByCodePoints(end, 1)
+            else -> null
+        }
+    }
+
     fun sensitive(type: Int) = when (type and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)) {
         0x81, 0x91, 0xe1, 0x12 -> true // password, visible password, web password, numeric password
         else -> false
@@ -41,7 +77,8 @@ internal object SkydiveEditor {
         val node = ax.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
         if (!node.refresh() || node.windowId != target.id || !node.isEnabled || !node.isFocused ||
             !node.isEditable || node.isPassword || sensitive(node.inputType)) return false
-        val existing = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+        val existing = if (node.isShowingHintText) "" else
+            legacyText(node.viewIdResourceName, node.inputType, node.text?.toString().orEmpty())
         val start = minOf(node.textSelectionStart, node.textSelectionEnd)
         val end = maxOf(node.textSelectionStart, node.textSelectionEnd)
         if (params.optBoolean("require_selection")) {
@@ -50,7 +87,28 @@ internal object SkydiveEditor {
             } else if (existing.isEmpty() || start != 0 || end != existing.length) return false
         }
         if (text == null) {
-            if (params.optString("key") != "ctrl+a" || existing.isEmpty()) return false
+            val key = params.optString("key").lowercase()
+            val edit = legacyDelete(existing, start, end, key)
+            if (edit != null) {
+                val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, edit.value)
+                })
+                if (ok) node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, edit.cursor)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, edit.cursor)
+                })
+                return ok
+            }
+            val cursor = legacyCursor(existing, start, end, key)
+            if (cursor != null) {
+                if (start == cursor && end == cursor) return true
+                return node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)
+                })
+            }
+            if (key != "ctrl+a" || existing.isEmpty()) return false
+            if (start == 0 && end == existing.length) return true
             return node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, existing.length)
