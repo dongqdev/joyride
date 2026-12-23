@@ -44,6 +44,21 @@ class EditorBindingTest {
         assertFalse(SkydiveEditor.emptyLegacyEditor("", false))
     }
 
+    @Test fun legacyShiftSelectionUsesValidRangesAndRejectsAmbiguousDirection() {
+        assertEquals(SkydiveEditor.LegacyRange(3, 4), SkydiveEditor.legacyShiftRange("abcd", 4, 4, "left"))
+        assertEquals(SkydiveEditor.LegacyRange(0, 3), SkydiveEditor.legacyShiftRange("abcd", 3, 3, "home"))
+        assertEquals(SkydiveEditor.LegacyRange(1, 3), SkydiveEditor.legacyShiftRange("a😀b", 3, 3, "left"))
+        assertNull(SkydiveEditor.legacyShiftRange("abcd", 1, 3, "left"))
+        assertNull(SkydiveEditor.legacyShiftRange("a😀b", 2, 2, "left"))
+    }
+
+    @Test fun legacySingleKeyInputPreservesCaseAndRejectsChords() {
+        assertEquals("A", SkydiveEditor.legacyKeyText("A"))
+        assertEquals("7", SkydiveEditor.legacyKeyText("7"))
+        assertNull(SkydiveEditor.legacyKeyText("ctrl+a"))
+        assertNull(SkydiveEditor.legacyKeyText("ab"))
+    }
+
     @Test fun onlyTheBoundWindowAndAppCanUseTheConnection() {
         assertTrue(binding.matches(7, "example.mail", email))
         assertFalse(binding.matches(8, "example.mail", email))

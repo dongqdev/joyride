@@ -22,6 +22,9 @@ internal object SkydiveEditor {
     }
 
     internal data class LegacyEdit(val value: String, val cursor: Int)
+    internal data class LegacyRange(val start: Int, val end: Int)
+
+    internal fun legacyKeyText(chord: String): String? = chord.takeIf { it.matches(Regex("[a-zA-Z0-9]")) }
 
     internal fun emptyLegacyEditor(value: String, showingHint: Boolean) = value.isEmpty() && showingHint
 
@@ -49,6 +52,13 @@ internal object SkydiveEditor {
             "right" -> if (start != end || end == value.length) end else value.offsetByCodePoints(end, 1)
             else -> null
         }
+    }
+
+    internal fun legacyShiftRange(value: String, anchor: Int, focus: Int, key: String): LegacyRange? {
+        // Android's accessibility action does not retain selection direction.
+        if (anchor != focus) return null
+        val cursor = legacyCursor(value, focus, focus, key) ?: return null
+        return LegacyRange(minOf(anchor, cursor), maxOf(anchor, cursor))
     }
 
     fun sensitive(type: Int) = when (type and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)) {
@@ -91,13 +101,27 @@ internal object SkydiveEditor {
             } else if (existing.isEmpty() || start != 0 || end != existing.length) return false
         }
         if (text == null) {
-            val key = params.optString("key").lowercase()
+            val chord = params.optString("key")
+            // Match the modern editor's support for a single alphanumeric key.
+            // Reuse the text path so the same selection and safety checks apply.
+            legacyKeyText(chord)?.let { return applyLegacy(ax, target, params, it) }
+            val key = chord.lowercase()
             if (key == "tab") {
                 val next = node.focusSearch(View.FOCUS_FORWARD) ?: return false
                 if (!next.refresh() || next.windowId != target.id || next.packageName != node.packageName ||
                     !next.isVisibleToUser || !next.isEnabled || next.isFocused || !next.isEditable || next.isPassword ||
                     sensitive(next.inputType)) return false
                 return next.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            }
+            if (key.startsWith("shift+")) {
+                val anchor = node.textSelectionStart
+                val focus = node.textSelectionEnd
+                val range = legacyShiftRange(existing, anchor, focus, key.removePrefix("shift+")) ?: return false
+                if (range.start == anchor && range.end == focus) return true
+                return node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, range.start)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, range.end)
+                })
             }
             val edit = legacyDelete(existing, start, end, key)
             if (edit != null) {
